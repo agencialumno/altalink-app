@@ -1,0 +1,52 @@
+name: Build Android (Capacitor)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  android-build:
+    name: Build APK Android
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Validar e gerar build SvelteKit
+        run: |
+          npm run check
+          npm run build
+
+      - name: Sincronizar Capacitor Android
+        run: npx cap sync android
+
+      - name: Dar permissão ao gradlew
+        run: chmod +x android/gradlew
+
+      - name: Gerar APK Debug
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Publicar APK como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: altalink-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

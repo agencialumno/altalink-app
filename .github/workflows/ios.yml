@@ -1,0 +1,43 @@
+name: Build iOS (Capacitor)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ios-build:
+    name: Build iOS (Xcode)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Validar e gerar build SvelteKit
+        run: |
+          npm run check
+          npm run build
+
+      - name: Sincronizar Capacitor iOS
+        run: npx cap sync ios
+
+      - name: Compilar projeto Xcode (sem assinatura para validação)
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build

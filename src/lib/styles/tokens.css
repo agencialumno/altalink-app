@@ -1,0 +1,165 @@
+:root {
+	/* Altalink Brand + Dark Bento Palette */
+	--bg-canvas: #060a18;
+	--bg-surface: #0d1326;
+	--bg-surface-hover: #121a33;
+	--bg-surface-elevated: #151e3b;
+
+	--border-subtle: rgba(255, 255, 255, 0.08);
+	--border-gold: rgba(212, 155, 84, 0.35);
+	--border-gold-strong: rgba(243, 198, 119, 0.6);
+
+	--gold-200: #fae0a8;
+	--gold-300: #f3c677;
+	--gold-400: #e0ad62;
+	--gold-500: #d49b54;
+	--gold-600: #b07938;
+	--gold-gradient: linear-gradient(135deg, #f3c677 0%, #d49b54 55%, #b07938 100%);
+	--gold-glow: rgba(212, 155, 84, 0.16);
+
+	--text-primary: #f8fafc;
+	--text-secondary: #94a3b8;
+	--text-muted: #64748b;
+
+	--status-ok: #22c55e;
+	--status-warn: #f59e0b;
+	--status-err: #ef4444;
+
+	--radius-sm: 12px;
+	--radius-md: 18px;
+	--radius-lg: 22px;
+	--radius-pill: 999px;
+
+	--safe-top: env(safe-area-inset-top, 0px);
+	--safe-bottom: env(safe-area-inset-bottom, 0px);
+	--nav-height: 68px;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+	-webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+	min-height: 100%;
+	background-color: var(--bg-canvas);
+	color: var(--text-primary);
+	font-family:
+		'Inter',
+		-apple-system,
+		BlinkMacSystemFont,
+		'Segoe UI',
+		Roboto,
+		sans-serif;
+	-webkit-font-smoothing: antialiased;
+	overscroll-behavior-y: contain;
+}
+
+a {
+	color: inherit;
+	text-decoration: none;
+}
+
+button {
+	font-family: inherit;
+	cursor: pointer;
+	border: none;
+	background: none;
+	color: inherit;
+	padding: 0;
+}
+
+.tabular {
+	font-variant-numeric: tabular-nums;
+}
+
+.bento-card {
+	background: radial-gradient(
+			120% 120% at 100% 0%,
+			rgba(212, 155, 84, 0.04) 0%,
+			transparent 55%
+		),
+		var(--bg-surface);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-lg);
+	padding: 20px;
+	transition:
+		border-color 0.2s ease,
+		transform 0.15s ease,
+		background-color 0.2s ease;
+}
+
+.bento-card-gold {
+	background: radial-gradient(
+			120% 120% at 100% 0%,
+			rgba(243, 198, 119, 0.1) 0%,
+			transparent 60%
+		),
+		var(--bg-surface);
+	border: 1px solid var(--border-gold);
+}
+
+.bento-card-interactive:active {
+	transform: scale(0.985);
+}
+
+.gold-text {
+	background: var(--gold-gradient);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
+
+.btn-gold {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	background: var(--gold-gradient);
+	color: #090d1b;
+	font-weight: 700;
+	font-size: 0.95rem;
+	padding: 13px 18px;
+	border-radius: var(--radius-pill);
+	box-shadow: 0 8px 24px rgba(212, 155, 84, 0.22);
+	transition:
+		transform 0.15s ease,
+		opacity 0.15s ease;
+}
+
+.btn-gold:active {
+	transform: scale(0.97);
+	opacity: 0.92;
+}
+
+.btn-ghost {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	background: rgba(255, 255, 255, 0.04);
+	border: 1px solid var(--border-subtle);
+	color: var(--text-primary);
+	font-weight: 600;
+	font-size: 0.9rem;
+	padding: 12px 16px;
+	border-radius: var(--radius-pill);
+}
+
+.btn-ghost:active {
+	background: rgba(255, 255, 255, 0.08);
+}
+
+.status-dot {
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--status-ok);
+	box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+}
