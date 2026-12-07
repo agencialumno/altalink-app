@@ -17,6 +17,16 @@ const config: CapacitorConfig = {
 		StatusBar: {
 			style: 'DARK',
 			backgroundColor: '#060a18'
+		},
+		SplashScreen: {
+			launchShowDuration: 1800,
+			launchAutoHide: true,
+			launchFadeOutDuration: 350,
+			backgroundColor: '#060a18',
+			androidScaleType: 'CENTER_CROP',
+			showSpinner: false,
+			splashFullScreen: true,
+			splashImmersive: true
 		}
 	}
 };

@@ -69,6 +69,7 @@ jobs:
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           PROFILE_UUID: ${{ steps.signing.outputs.profile_uuid }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           python3 - <<'EOF'
           import os, re
@@ -78,6 +79,7 @@ jobs:
 
           team = os.environ["APPLE_TEAM_ID"]
           profile = os.environ["PROFILE_UUID"]
+          build_num = os.environ["BUILD_NUMBER"]
           replacement = (
               f'CODE_SIGN_IDENTITY = "Apple Distribution";\n'
               f'\t\t\t\tCODE_SIGN_STYLE = Manual;\n'
@@ -85,6 +87,7 @@ jobs:
               f'\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "{profile}";'
           )
           content = re.sub(r'CODE_SIGN_STYLE = Automatic;', replacement, content)
+          content = re.sub(r'CURRENT_PROJECT_VERSION = \d+;', f'CURRENT_PROJECT_VERSION = {build_num};', content)
           with open(path, "w", encoding="utf-8") as f:
               f.write(content)
           EOF

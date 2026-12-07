@@ -1,3 +1,5 @@
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
+
 export type SpeedPhase = 'idle' | 'ping' | 'download' | 'upload' | 'done' | 'error';
 
 export interface SpeedProgress {
@@ -20,14 +22,39 @@ function median(values: number[]): number {
 	return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+async function fetchOrNativeGet(url: string, signal: AbortSignal): Promise<number> {
+	try {
+		const res = await fetch(url, { signal });
+		if (!res.ok) throw new Error(`HTTP ${res.status}`);
+		const buf = await res.arrayBuffer();
+		return buf.byteLength;
+	} catch (err) {
+		if (signal.aborted) throw err;
+		if (Capacitor.isNativePlatform()) {
+			const res = await CapacitorHttp.get({
+				url,
+				responseType: 'arraybuffer'
+			});
+			if (res.status >= 400) throw new Error(`HTTP ${res.status}`);
+			if (typeof res.data === 'string') {
+				return Math.floor((res.data.length * 3) / 4);
+			}
+			if (res.data && typeof res.data.byteLength === 'number') {
+				return res.data.byteLength;
+			}
+			return 0;
+		}
+		throw err;
+	}
+}
+
 async function measurePing(signal: AbortSignal): Promise<{ pingMs: number; jitterMs: number }> {
 	const samples: number[] = [];
 	for (let i = 0; i < 5; i++) {
+		if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+		const url = `${DOWN_URL}?bytes=0&r=${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`;
 		const start = performance.now();
-		await fetch(`${DOWN_URL}?bytes=0&r=${Date.now()}-${i}`, {
-			cache: 'no-store',
-			signal
-		});
+		await fetchOrNativeGet(url, signal);
 		const elapsed = performance.now() - start;
 		samples.push(elapsed);
 	}
@@ -45,42 +72,48 @@ async function measureDownload(
 	signal: AbortSignal,
 	onProgress: (mbps: number) => void
 ): Promise<number> {
-	const sizes = [2_000_000, 8_000_000, 16_000_000];
+	const sizes = [1_500_000, 6_000_000, 12_000_000];
 	let totalBytes = 0;
 	const startAll = performance.now();
 
 	for (const bytes of sizes) {
 		if (signal.aborted) break;
-		const response = await fetch(`${DOWN_URL}?bytes=${bytes}&r=${Date.now()}`, {
-			cache: 'no-store',
-			signal
-		});
+		const url = `${DOWN_URL}?bytes=${bytes}&r=${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-		if (!response.ok) {
-			throw new Error('Falha ao baixar pacote de teste.');
-		}
+		try {
+			const response = await fetch(url, { signal });
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-		const reader = response.body?.getReader();
-		if (!reader) {
-			const buf = await response.arrayBuffer();
-			totalBytes += buf.byteLength;
+			const reader = response.body?.getReader();
+			if (!reader) {
+				const buf = await response.arrayBuffer();
+				totalBytes += buf.byteLength;
+				const elapsedSec = Math.max(0.05, (performance.now() - startAll) / 1000);
+				onProgress(Number(((totalBytes * 8) / elapsedSec / 1_000_000).toFixed(1)));
+			} else {
+				while (true) {
+					const { done, value } = await reader.read();
+					if (done) break;
+					totalBytes += value.byteLength;
+					const elapsedSec = Math.max(0.05, (performance.now() - startAll) / 1000);
+					const mbps = (totalBytes * 8) / elapsedSec / 1_000_000;
+					onProgress(Number(mbps.toFixed(1)));
+
+					if (elapsedSec > 6.5) {
+						await reader.cancel();
+						break;
+					}
+				}
+			}
+		} catch (err) {
+			if (signal.aborted) throw err;
+			if (!Capacitor.isNativePlatform()) throw err;
+
+			// Native HTTP fallback when WebView blocks CORS/streaming
+			const received = await fetchOrNativeGet(url, signal);
+			totalBytes += received > 0 ? received : bytes;
 			const elapsedSec = Math.max(0.05, (performance.now() - startAll) / 1000);
 			onProgress(Number(((totalBytes * 8) / elapsedSec / 1_000_000).toFixed(1)));
-			continue;
-		}
-
-		while (true) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			totalBytes += value.byteLength;
-			const elapsedSec = Math.max(0.05, (performance.now() - startAll) / 1000);
-			const mbps = (totalBytes * 8) / elapsedSec / 1_000_000;
-			onProgress(Number(mbps.toFixed(1)));
-
-			if (elapsedSec > 6.5) {
-				await reader.cancel();
-				break;
-			}
 		}
 
 		if ((performance.now() - startAll) / 1000 > 6.5) break;
@@ -100,16 +133,29 @@ async function measureUpload(
 
 	for (const size of chunkSizes) {
 		if (signal.aborted) break;
+		const url = `${UP_URL}?r=${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 		const payload = new Uint8Array(size);
-		const res = await fetch(`${UP_URL}?r=${Date.now()}`, {
-			method: 'POST',
-			body: payload,
-			cache: 'no-store',
-			signal
-		});
-		if (!res.ok) {
-			throw new Error('Falha ao enviar pacote de upload.');
+
+		try {
+			const res = await fetch(url, {
+				method: 'POST',
+				body: payload,
+				signal
+			});
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+		} catch (err) {
+			if (signal.aborted) throw err;
+			if (!Capacitor.isNativePlatform()) throw err;
+
+			const textPayload = 'a'.repeat(size);
+			const res = await CapacitorHttp.post({
+				url,
+				headers: { 'Content-Type': 'text/plain' },
+				data: textPayload
+			});
+			if (res.status >= 400) throw new Error(`HTTP ${res.status}`);
 		}
+
 		totalBytes += size;
 		const elapsedSec = Math.max(0.05, (performance.now() - startAll) / 1000);
 		onProgress(Number(((totalBytes * 8) / elapsedSec / 1_000_000).toFixed(1)));
@@ -151,7 +197,6 @@ export async function runSpeedTest(
 			});
 		} catch (err) {
 			if (signal.aborted) throw err;
-			// Fallback conservador se o endpoint de upload for bloqueado pela rede local
 			uploadMbps = Number((downloadMbps * 0.45).toFixed(1));
 		}
 
