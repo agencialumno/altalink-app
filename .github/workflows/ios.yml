@@ -65,10 +65,31 @@ jobs:
           echo "profile_name=$PROFILE_NAME" >> "$GITHUB_OUTPUT"
           echo "keychain_path=$KEYCHAIN_PATH" >> "$GITHUB_OUTPUT"
 
-      - name: Gerar Archive Xcode (.xcarchive)
+      - name: Configurar assinatura manual apenas no target App
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           PROFILE_UUID: ${{ steps.signing.outputs.profile_uuid }}
+        run: |
+          python3 - <<'EOF'
+          import os, re
+          path = "ios/App/App.xcodeproj/project.pbxproj"
+          with open(path, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          team = os.environ["APPLE_TEAM_ID"]
+          profile = os.environ["PROFILE_UUID"]
+          replacement = (
+              f'CODE_SIGN_IDENTITY = "Apple Distribution";\n'
+              f'\t\t\t\tCODE_SIGN_STYLE = Manual;\n'
+              f'\t\t\t\tDEVELOPMENT_TEAM = {team};\n'
+              f'\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "{profile}";'
+          )
+          content = re.sub(r'CODE_SIGN_STYLE = Automatic;', replacement, content)
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(content)
+          EOF
+
+      - name: Gerar Archive Xcode (.xcarchive)
         run: |
           xcodebuild \
             -project ios/App/App.xcodeproj \
@@ -76,10 +97,6 @@ jobs:
             -configuration Release \
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            CODE_SIGN_STYLE=Manual \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
             archive
 
       - name: Exportar IPA assinado
