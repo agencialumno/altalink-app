@@ -94,7 +94,10 @@
 		const down = progress.downloadMbps ?? '--';
 		const up = progress.uploadMbps ?? '--';
 		const ping = progress.pingMs ?? '--';
-		const msg = `Olá! Fiz um teste de velocidade no app da Altalink:\n• Rede: ${networkState.label}\n• Download: ${down} Mbps\n• Upload: ${up} Mbps\n• Ping: ${ping} ms\n\nPreciso de ajuda com minha conexão.`;
+		const netDetails = [networkState.label, networkState.bandLabel, networkState.ipAddress]
+			.filter(Boolean)
+			.join(' · ');
+		const msg = `Olá! Fiz um teste de velocidade no app da Altalink:\n• Rede: ${netDetails}\n• Download: ${down} Mbps\n• Upload: ${up} Mbps\n• Ping: ${ping} ms\n\nPreciso de ajuda com minha conexão.`;
 		openWhatsApp(msg);
 	}
 </script>

@@ -34,6 +34,7 @@
 		"@capacitor/network": "^9.0.2",
 		"@capacitor/splash-screen": "^9.0.2",
 		"@capacitor/status-bar": "^9.0.2",
+		"@capgo/capacitor-wifi": "^9.0.1",
 		"lucide-svelte": "^1.0.1"
 	}
 }

@@ -60,8 +60,12 @@
 		</div>
 	</a>
 
-	<!-- Card 2: Rede Wi-Fi atual (sem reconhecer plano) -->
-	<div class="bento-card metric-card">
+	<!-- Card 2: Rede Wi-Fi atual -->
+	<button
+		type="button"
+		class="bento-card bento-card-interactive metric-card wifi-card"
+		onclick={() => networkState.refreshWifiDetails(true)}
+	>
 		<div class="wifi-head">
 			<div class="wifi-icon-box">
 				<Wifi size={20} color="var(--gold-300)" />
@@ -70,11 +74,17 @@
 		</div>
 		<div>
 			<div class="metric-label">{networkState.label}</div>
-			<div class="metric-sub">
-				{networkState.connected ? 'Pronto para testar' : 'Desconectado'}
+			<div class="metric-sub tabular">
+				{#if !networkState.connected}
+					Desconectado
+				{:else if networkState.bandLabel || networkState.ipAddress}
+					{[networkState.bandLabel, networkState.ipAddress].filter(Boolean).join(' · ')}
+				{:else}
+					Pronto para testar
+				{/if}
 			</div>
 		</div>
-	</div>
+	</button>
 
 	<!-- Card 3: CTA principal para testar velocidade -->
 	<a href="/velocidade" class="bento-card bento-card-gold bento-card-interactive speed-cta-card">
@@ -155,6 +165,11 @@
 		flex-direction: column;
 		justify-content: space-between;
 		min-height: 152px;
+		text-align: left;
+	}
+
+	.wifi-card {
+		width: 100%;
 	}
 
 	.ring-wrap {
