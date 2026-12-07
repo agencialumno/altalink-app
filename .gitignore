@@ -22,3 +22,13 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Assinatura e builds nativos
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+*.p8
+android/.gradle/
+android/build/
+android/app/build/
