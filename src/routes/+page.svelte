@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Wifi, MessageCircle, Gauge, ArrowUpRight } from 'lucide-svelte';
+	import { Wifi, MessageCircle, Gauge, ArrowUpRight, Receipt } from 'lucide-svelte';
 	import AltalinkLogo from '#lib/components/AltalinkLogo.svelte';
 	import { networkState } from '#lib/stores/network.svelte.ts';
 	import { speedHistory } from '#lib/stores/speedHistory.svelte.ts';
+	import { authStore } from '#lib/stores/auth.svelte.ts';
 	import { openWhatsApp, ALTALINK_PHONE_DISPLAY } from '#lib/utils/whatsapp.ts';
 
 	onMount(() => {
 		speedHistory.load();
+		authStore.load();
 	});
 
 	const lastSpeed = $derived(speedHistory.latest);
@@ -102,7 +104,29 @@
 		</p>
 	</a>
 
-	<!-- Card 4: Suporte WhatsApp -->
+	<!-- Card 4: 2ª Via de Boleto & PIX (login sob demanda MK-AUTH) -->
+	<a href="/conta" class="bento-card bento-card-interactive support-row">
+		<div class="support-left">
+			<div class="invoice-icon">
+				<Receipt size={20} color="var(--gold-300)" />
+			</div>
+			<div>
+				<div class="support-title">
+					{authStore.nextOpenInvoice
+						? `Fatura ${authStore.nextOpenInvoice.amount}`
+						: '2ª Via de Boleto & PIX'}
+				</div>
+				<div class="support-sub">
+					{authStore.nextOpenInvoice
+						? `Vence ${authStore.nextOpenInvoice.dueDate} · Copiar código ou PIX`
+						: 'Baixar boleto, copiar código ou pagar via PIX'}
+				</div>
+			</div>
+		</div>
+		<ArrowUpRight size={18} color="var(--gold-300)" />
+	</a>
+
+	<!-- Card 5: Suporte WhatsApp -->
 	<button
 		type="button"
 		class="bento-card bento-card-interactive support-row"
@@ -303,6 +327,18 @@
 		background: rgba(34, 197, 94, 0.12);
 		border: 1px solid rgba(34, 197, 94, 0.28);
 		color: #4ade80;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.invoice-icon {
+		width: 44px;
+		height: 44px;
+		border-radius: 14px;
+		background: rgba(212, 155, 84, 0.1);
+		border: 1px solid var(--border-gold);
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
