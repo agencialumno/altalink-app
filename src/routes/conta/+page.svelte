@@ -137,6 +137,13 @@
 	</div>
 
 	<div class="invoices-list">
+		{#if authStore.session.invoices.length === 0}
+			<div class="bento-card">
+				<div class="customer-name">Nenhuma fatura em aberto</div>
+				<div class="customer-doc">Todas as suas faturas estão em dia!</div>
+			</div>
+		{/if}
+
 		{#each authStore.session.invoices as inv (inv.id)}
 			<article class="bento-card bento-card-gold invoice-card">
 				<div class="inv-top">
@@ -150,34 +157,38 @@
 				</div>
 
 				<div class="inv-actions">
-					<button
-						type="button"
-						class="btn-gold full-btn"
-						onclick={() => copyText(inv.barcode, `bar-${inv.id}`)}
-					>
-						{#if copiedField === `bar-${inv.id}`}
-							<Check size={16} />
-							<span>Código do boleto copiado!</span>
-						{:else}
-							<Copy size={16} />
-							<span>Copiar código do boleto</span>
-						{/if}
-					</button>
-
-					<div class="inv-row-2">
+					{#if inv.barcode}
 						<button
 							type="button"
-							class="btn-ghost"
-							onclick={() => copyText(inv.pixCopyPaste, `pix-${inv.id}`)}
+							class="btn-gold full-btn"
+							onclick={() => copyText(inv.barcode, `bar-${inv.id}`)}
 						>
-							{#if copiedField === `pix-${inv.id}`}
-								<Check size={16} color="var(--status-ok)" />
-								<span>PIX copiado</span>
+							{#if copiedField === `bar-${inv.id}`}
+								<Check size={16} />
+								<span>Código do boleto copiado!</span>
 							{:else}
-								<QrCode size={16} color="var(--gold-300)" />
-								<span>Copiar PIX</span>
+								<Copy size={16} />
+								<span>Copiar código do boleto</span>
 							{/if}
 						</button>
+					{/if}
+
+					<div class="inv-row-2">
+						{#if inv.pixCopyPaste}
+							<button
+								type="button"
+								class="btn-ghost"
+								onclick={() => copyText(inv.pixCopyPaste, `pix-${inv.id}`)}
+							>
+								{#if copiedField === `pix-${inv.id}`}
+									<Check size={16} color="var(--status-ok)" />
+									<span>PIX copiado</span>
+								{:else}
+									<QrCode size={16} color="var(--gold-300)" />
+									<span>Copiar PIX</span>
+								{/if}
+							</button>
+						{/if}
 
 						<a href={inv.pdfUrl} target="_blank" rel="noopener noreferrer" class="btn-ghost">
 							<Download size={16} color="var(--gold-300)" />

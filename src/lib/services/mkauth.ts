@@ -1,13 +1,13 @@
-/**
- * Serviço de integração com o MK-AUTH (Central do Assinante).
- *
- * Configure `MKAUTH_BASE_URL` quando o endpoint da API MK-AUTH
- * da Altalink estiver liberado. Enquanto não estiver configurado,
- * o login permite testar o fluxo ou solicitar a 2ª via pelo WhatsApp.
- */
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 
-export const MKAUTH_BASE_URL = '';
-export const MKAUTH_CONNECTED = Boolean(MKAUTH_BASE_URL);
+/**
+ * URL do proxy seguro hospedado na Vercel (ex.: https://altalink-app.vercel.app).
+ * Assim que você subir o projeto na Vercel e configurar as variáveis
+ * MKAUTH_BASE_URL, MKAUTH_CLIENT_ID e MKAUTH_CLIENT_SECRET lá,
+ * preencha a URL abaixo (ou defina PUBLIC_MKAUTH_PROXY_URL no .env).
+ */
+export const MKAUTH_PROXY_URL = '';
+export const MKAUTH_CONNECTED = Boolean(MKAUTH_PROXY_URL);
 
 export interface MkAuthInvoice {
 	id: string;
@@ -51,19 +51,35 @@ export async function loginMkAuth(cpfCnpj: string, password: string): Promise<Mk
 
 	if (!MKAUTH_CONNECTED) {
 		throw new Error(
-			'Integração com o MK-AUTH ainda não configurada. Solicite sua 2ª via pelo WhatsApp.'
+			'Defina a URL do proxy Vercel em MKAUTH_PROXY_URL após publicar na Vercel.'
 		);
 	}
 
-	const res = await fetch(`${MKAUTH_BASE_URL}/api/cliente/login`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ cpf_cnpj: cleanDoc, senha: password })
-	});
+	const endpoint = `${MKAUTH_PROXY_URL.replace(/\/+$/, '')}/api/mkauth/login`;
+	const payload = { cpf_cnpj: cleanDoc, senha: password };
 
-	if (!res.ok) {
-		throw new Error('CPF/CNPJ ou senha inválidos no MK-AUTH.');
+	if (Capacitor.isNativePlatform()) {
+		const res = await CapacitorHttp.post({
+			url: endpoint,
+			headers: { 'Content-Type': 'application/json' },
+			data: payload
+		});
+		if (res.status >= 400) {
+			throw new Error(res.data?.error || 'Não foi possível consultar suas faturas.');
+		}
+		return res.data as MkAuthSession;
 	}
 
-	return (await res.json()) as MkAuthSession;
+	const res = await fetch(endpoint, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(payload)
+	});
+
+	const data = await res.json();
+	if (!res.ok) {
+		throw new Error(data?.error || 'Não foi possível consultar suas faturas.');
+	}
+
+	return data as MkAuthSession;
 }
