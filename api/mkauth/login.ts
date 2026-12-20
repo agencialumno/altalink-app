@@ -104,12 +104,6 @@ export default async function handler(req: any, res: any) {
 	const clientId = process.env.MKAUTH_CLIENT_ID ?? '';
 	const clientSecret = process.env.MKAUTH_CLIENT_SECRET ?? '';
 
-	if (!baseUrl || !clientId || !clientSecret) {
-		return res.status(503).json({
-			error: 'Variáveis MKAUTH_BASE_URL, MKAUTH_CLIENT_ID ou MKAUTH_CLIENT_SECRET não configuradas na Vercel.'
-		});
-	}
-
 	try {
 		const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
 		const cpfCnpj = String(body.cpf_cnpj ?? '').replace(/\D/g, '');
@@ -117,6 +111,32 @@ export default async function handler(req: any, res: any) {
 
 		if (cpfCnpj.length < 11) {
 			return res.status(400).json({ error: 'Informe um CPF ou CNPJ válido.' });
+		}
+
+		// Modo demonstração para validação sem CPF real de cliente
+		if (cpfCnpj === '00000000000') {
+			return res.status(200).json({
+				customerName: 'Cliente Demonstração Altalink',
+				cpfCnpj: '000.000.000-00',
+				invoices: [
+					{
+						id: 'DEMO-1024',
+						dueDate: '25/12/2026',
+						amount: 'R$ 129,90',
+						status: 'aberto',
+						barcode: '34191.79001 01043.510047 91020.150008 8 99990000012990',
+						pixCopyPaste:
+							'00020126580014br.gov.bcb.pix0136altalink-demo-pix-0000-0000-0000000000005204000053039865406129.905802BR5917ALTALINK INTERNET6014RIO DE JANEIRO62070503***6304ABCD',
+						pdfUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf'
+					}
+				]
+			});
+		}
+
+		if (!baseUrl || !clientId || !clientSecret) {
+			return res.status(503).json({
+				error: 'Variáveis MKAUTH_BASE_URL, MKAUTH_CLIENT_ID ou MKAUTH_CLIENT_SECRET não configuradas na Vercel.'
+			});
 		}
 
 		const token = await getMkAuthToken(baseUrl, clientId, clientSecret);
