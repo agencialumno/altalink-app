@@ -6,7 +6,7 @@ import { Capacitor, CapacitorHttp } from '@capacitor/core';
  * MKAUTH_BASE_URL, MKAUTH_CLIENT_ID e MKAUTH_CLIENT_SECRET lá,
  * preencha a URL abaixo (ou defina PUBLIC_MKAUTH_PROXY_URL no .env).
  */
-export const MKAUTH_PROXY_URL = '';
+export const MKAUTH_PROXY_URL = 'https://altalink-app-yvks.vercel.app';
 export const MKAUTH_CONNECTED = Boolean(MKAUTH_PROXY_URL);
 
 export interface MkAuthInvoice {
