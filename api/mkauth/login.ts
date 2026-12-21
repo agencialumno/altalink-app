@@ -18,11 +18,13 @@ function passwordMatches(input: string, record: any): boolean {
 
 	const md5 = createHash('md5').update(input).digest('hex');
 	const sha1 = createHash('sha1').update(input).digest('hex');
+	const sha256 = createHash('sha256').update(input).digest('hex');
 
 	return candidates.some((stored) => {
 		const lower = stored.toLowerCase();
 		if (/^[a-f0-9]{32}$/.test(lower)) return md5 === lower;
 		if (/^[a-f0-9]{40}$/.test(lower)) return sha1 === lower;
+		if (/^[a-f0-9]{64}$/.test(lower)) return sha256 === lower;
 		return stored === input;
 	});
 }
@@ -203,7 +205,18 @@ export default async function handler(req: any, res: any) {
 					customerName = record.nome || record.razao || customerName;
 					clientLogin = record.login || '';
 					if (senha && !passwordMatches(senha, record)) {
-						return res.status(401).json({ error: 'CPF/CNPJ ou senha inválidos.' });
+						return res.status(401).json({
+							error: 'CPF/CNPJ ou senha inválidos.',
+							...(debugMode
+								? {
+										pwdMeta: {
+											senhaLen: record.senha ? String(record.senha).length : 0,
+											senhaPrefix: record.senha ? String(record.senha).slice(0, 4) : '',
+											centralLen: record.senhacentral ? String(record.senhacentral).length : 0
+										}
+									}
+								: {})
+						});
 					}
 					break;
 				}
