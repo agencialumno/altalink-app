@@ -40,13 +40,10 @@ export function formatCpfCnpj(raw: string): string {
 		.replace(/(\d{4})(\d)/, '$1-$2');
 }
 
-export async function loginMkAuth(cpfCnpj: string, password: string): Promise<MkAuthSession> {
+export async function loginMkAuth(cpfCnpj: string): Promise<MkAuthSession> {
 	const cleanDoc = cpfCnpj.replace(/\D/g, '');
 	if (cleanDoc.length < 11) {
 		throw new Error('Informe um CPF ou CNPJ válido.');
-	}
-	if (!password.trim()) {
-		throw new Error('Informe sua senha da Central do Assinante.');
 	}
 
 	if (!MKAUTH_CONNECTED) {
@@ -56,7 +53,7 @@ export async function loginMkAuth(cpfCnpj: string, password: string): Promise<Mk
 	}
 
 	const endpoint = `${MKAUTH_PROXY_URL.replace(/\/+$/, '')}/api/mkauth/login`;
-	const payload = { cpf_cnpj: cleanDoc, senha: password };
+	const payload = { cpf_cnpj: cleanDoc };
 
 	if (Capacitor.isNativePlatform()) {
 		const res = await CapacitorHttp.post({

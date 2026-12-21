@@ -19,7 +19,6 @@
 	import { openWhatsApp } from '#lib/utils/whatsapp.ts';
 
 	let cpfCnpj = $state('');
-	let password = $state('');
 	let loading = $state(false);
 	let errorMsg = $state<string | null>(null);
 	let copiedField = $state<string | null>(null);
@@ -33,10 +32,10 @@
 		errorMsg = null;
 		loading = true;
 		try {
-			const session = await loginMkAuth(cpfCnpj, password);
+			const session = await loginMkAuth(cpfCnpj);
 			authStore.setSession(session);
 		} catch (err) {
-			errorMsg = err instanceof Error ? err.message : 'Erro ao entrar.';
+			errorMsg = err instanceof Error ? err.message : 'Erro ao consultar faturas.';
 		} finally {
 			loading = false;
 		}
@@ -72,8 +71,8 @@
 		</div>
 		<h2>Acesse suas faturas</h2>
 		<p class="login-desc">
-			Entre com o CPF/CNPJ do titular e sua senha da Central para baixar o boleto, copiar o
-			código de barras ou pagar via PIX.
+			Informe o CPF ou CNPJ do titular para baixar o boleto, copiar o código de barras ou pagar
+			via PIX.
 		</p>
 
 		<form onsubmit={handleLogin} class="login-form">
@@ -85,16 +84,6 @@
 					placeholder="000.000.000-00"
 					value={cpfCnpj}
 					oninput={(e) => (cpfCnpj = formatCpfCnpj((e.currentTarget as HTMLInputElement).value))}
-					required
-				/>
-			</label>
-
-			<label class="field">
-				<span>Senha</span>
-				<input
-					type="password"
-					placeholder="Sua senha"
-					bind:value={password}
 					required
 				/>
 			</label>
@@ -111,7 +100,7 @@
 			{/if}
 
 			<button type="submit" class="btn-gold full-btn" disabled={loading}>
-				<span>{loading ? 'Entrando...' : 'Entrar e ver boletos'}</span>
+				<span>{loading ? 'Consultando...' : 'Ver boletos e PIX'}</span>
 			</button>
 		</form>
 	</section>

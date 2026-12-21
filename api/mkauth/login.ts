@@ -204,20 +204,6 @@ export default async function handler(req: any, res: any) {
 				if (record && (record.nome || record.razao || record.login)) {
 					customerName = record.nome || record.razao || customerName;
 					clientLogin = record.login || '';
-					if (senha && !passwordMatches(senha, record)) {
-						return res.status(401).json({
-							error: 'CPF/CNPJ ou senha inválidos.',
-							...(debugMode
-								? {
-										pwdMeta: {
-											senhaLen: record.senha ? String(record.senha).length : 0,
-											senhaPrefix: record.senha ? String(record.senha).slice(0, 4) : '',
-											centralLen: record.senhacentral ? String(record.senhacentral).length : 0
-										}
-									}
-								: {})
-						});
-					}
 					break;
 				}
 			} catch {
@@ -245,9 +231,6 @@ export default async function handler(req: any, res: any) {
 					if (found) {
 						customerName = found.nome || found.razao || customerName;
 						clientLogin = found.login || '';
-						if (senha && !passwordMatches(senha, found)) {
-							return res.status(401).json({ error: 'CPF/CNPJ ou senha inválidos.' });
-						}
 					}
 				}
 			} catch {
