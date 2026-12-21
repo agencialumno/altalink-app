@@ -108,6 +108,23 @@ export default async function handler(req: any, res: any) {
 		const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
 		const cpfCnpj = String(body.cpf_cnpj ?? '').replace(/\D/g, '');
 		const senha = String(body.senha ?? '');
+		const debugMode = Boolean(body.debug);
+		const debugLog: Array<{ step: string; status: number; preview: string }> = [];
+
+		const trackedFetch = async (step: string, url: string, init?: RequestInit) => {
+			const resp = await fetch(url, init);
+			const text = await resp.text();
+			if (debugMode) {
+				debugLog.push({ step, status: resp.status, preview: text.slice(0, 220) });
+			}
+			let json: any = null;
+			try {
+				json = JSON.parse(text);
+			} catch {
+				json = null;
+			}
+			return { ok: resp.ok, status: resp.status, json, text };
+		};
 
 		if (cpfCnpj.length < 11) {
 			return res.status(400).json({ error: 'Informe um CPF ou CNPJ válido.' });
@@ -146,7 +163,7 @@ export default async function handler(req: any, res: any) {
 			'Content-Type': 'application/json'
 		};
 
-		// 1. Buscar cliente por CPF/CNPJ (rota oficial: /api/cliente/show/{cpf_cnpj})
+		// 1. Buscar cliente por CPF/CNPJ
 		let customerName = 'Assinante Altalink';
 		let clientLogin = '';
 
@@ -157,9 +174,8 @@ export default async function handler(req: any, res: any) {
 
 		for (const cUrl of clientCandidates) {
 			try {
-				const clientRes = await fetch(cUrl, { headers });
-				if (!clientRes.ok) continue;
-				const clientData = await clientRes.json();
+				const { ok, json: clientData } = await trackedFetch(`client:${cUrl}`, cUrl, { headers });
+				if (!ok || !clientData) continue;
 				const record = Array.isArray(clientData)
 					? clientData[0]
 					: clientData?.dados?.[0] ?? clientData?.cliente ?? clientData;
@@ -176,22 +192,55 @@ export default async function handler(req: any, res: any) {
 			}
 		}
 
+		// Fallback: /api/cliente/listar filtrando por CPF/CNPJ sem máscara
+		if (!clientLogin) {
+			try {
+				const { ok, json: listData } = await trackedFetch(
+					'client:listar',
+					`${baseUrl}/api/cliente/listar`,
+					{ headers }
+				);
+				if (ok && listData) {
+					const arr = Array.isArray(listData)
+						? listData
+						: listData?.clientes ?? listData?.dados ?? [];
+					const found = Array.isArray(arr)
+						? arr.find(
+								(c: any) => String(c?.cpf_cnpj ?? c?.cpf ?? '').replace(/\D/g, '') === cpfCnpj
+							)
+						: null;
+					if (found) {
+						customerName = found.nome || found.razao || customerName;
+						clientLogin = found.login || '';
+						if (found.senha && senha && String(found.senha) !== senha) {
+							return res.status(401).json({ error: 'CPF/CNPJ ou senha inválidos.' });
+						}
+					}
+				}
+			} catch {
+				// Ignora
+			}
+		}
+
 		// 2. Buscar TODOS os títulos (abertos, vencidos e pagos)
 		let rawTitles: MkAuthRawTitle[] = [];
 
 		// Endpoint oficial documentado: POST /api/titulo/titulos
 		try {
-			const postRes = await fetch(`${baseUrl}/api/titulo/titulos`, {
-				method: 'POST',
-				headers,
-				body: JSON.stringify(
-					clientLogin
-						? { cpf_cnpj: [cpfCnpj], login: [clientLogin] }
-						: { cpf_cnpj: [cpfCnpj] }
-				)
-			});
-			if (postRes.ok) {
-				const tJson = await postRes.json();
+			const { ok, json: tJson } = await trackedFetch(
+				'titulo:post',
+				`${baseUrl}/api/titulo/titulos`,
+				{
+					method: 'POST',
+					headers,
+					body: JSON.stringify(
+						clientLogin
+							? { cpf_cnpj: [cpfCnpj], login: [clientLogin] }
+							: { cpf_cnpj: [cpfCnpj] }
+					)
+				}
+			);
+			if (ok && tJson) {
 				const list = Array.isArray(tJson) ? tJson : tJson?.titulos ?? tJson?.dados ?? [];
 				if (Array.isArray(list) && list.length > 0) {
 					rawTitles = list;
@@ -204,6 +253,7 @@ export default async function handler(req: any, res: any) {
 		// Fallback para versões que usam rotas GET por status ou login
 		if (rawTitles.length === 0) {
 			const getEndpoints = [
+				clientLogin ? `${baseUrl}/api/titulo/listar/${encodeURIComponent(clientLogin)}` : '',
 				clientLogin ? `${baseUrl}/api/titulo/listar/login=${encodeURIComponent(clientLogin)}` : '',
 				`${baseUrl}/api/titulo/aberto/${cpfCnpj}`,
 				`${baseUrl}/api/titulo/vencido/${cpfCnpj}`,
@@ -213,9 +263,8 @@ export default async function handler(req: any, res: any) {
 			const collected: MkAuthRawTitle[] = [];
 			for (const url of getEndpoints) {
 				try {
-					const tRes = await fetch(url, { headers });
-					if (!tRes.ok) continue;
-					const tJson = await tRes.json();
+					const { ok, json: tJson } = await trackedFetch(`titulo:get:${url}`, url, { headers });
+					if (!ok || !tJson) continue;
 					const list = Array.isArray(tJson) ? tJson : tJson?.titulos ?? tJson?.dados ?? [];
 					if (Array.isArray(list) && list.length > 0) {
 						collected.push(...list);
@@ -248,7 +297,8 @@ export default async function handler(req: any, res: any) {
 		return res.status(200).json({
 			customerName,
 			cpfCnpj,
-			invoices
+			invoices,
+			...(debugMode ? { debug: debugLog } : {})
 		});
 	} catch (err) {
 		const message = err instanceof Error ? err.message : 'Erro ao consultar MK-AUTH.';
