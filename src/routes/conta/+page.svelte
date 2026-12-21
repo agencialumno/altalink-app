@@ -139,25 +139,36 @@
 	<div class="invoices-list">
 		{#if authStore.session.invoices.length === 0}
 			<div class="bento-card">
-				<div class="customer-name">Nenhuma fatura em aberto</div>
-				<div class="customer-doc">Todas as suas faturas estão em dia!</div>
+				<div class="customer-name">Nenhuma fatura encontrada</div>
+				<div class="customer-doc">Não localizamos títulos para este CPF/CNPJ.</div>
 			</div>
 		{/if}
 
 		{#each authStore.session.invoices as inv (inv.id)}
-			<article class="bento-card bento-card-gold invoice-card">
+			<article
+				class="bento-card invoice-card"
+				class:bento-card-gold={inv.status !== 'pago'}
+			>
 				<div class="inv-top">
 					<div>
 						<span class="inv-due">Vencimento {inv.dueDate}</span>
 						<div class="inv-amount tabular">{inv.amount}</div>
 					</div>
-					<span class="inv-status" class:inv-late={inv.status === 'vencido'}>
-						{inv.status === 'vencido' ? 'Vencido' : 'Em aberto'}
+					<span
+						class="inv-status"
+						class:inv-late={inv.status === 'vencido'}
+						class:inv-paid={inv.status === 'pago'}
+					>
+						{inv.status === 'pago'
+							? 'Pago'
+							: inv.status === 'vencido'
+								? 'Vencido'
+								: 'Em aberto'}
 					</span>
 				</div>
 
 				<div class="inv-actions">
-					{#if inv.barcode}
+					{#if inv.status !== 'pago' && inv.barcode}
 						<button
 							type="button"
 							class="btn-gold full-btn"
@@ -174,7 +185,7 @@
 					{/if}
 
 					<div class="inv-row-2">
-						{#if inv.pixCopyPaste}
+						{#if inv.status !== 'pago' && inv.pixCopyPaste}
 							<button
 								type="button"
 								class="btn-ghost"
@@ -386,6 +397,12 @@
 		background: rgba(239, 68, 68, 0.14);
 		color: #fca5a5;
 		border-color: rgba(239, 68, 68, 0.35);
+	}
+
+	.inv-paid {
+		background: rgba(34, 197, 94, 0.14);
+		color: #86efac;
+		border-color: rgba(34, 197, 94, 0.35);
 	}
 
 	.inv-actions {

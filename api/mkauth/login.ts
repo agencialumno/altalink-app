@@ -146,60 +146,104 @@ export default async function handler(req: any, res: any) {
 			'Content-Type': 'application/json'
 		};
 
-		// 1. Buscar cliente por CPF/CNPJ
-		const clientRes = await fetch(`${baseUrl}/api/cliente/cpf/${cpfCnpj}`, { headers });
+		// 1. Buscar cliente por CPF/CNPJ (rota oficial: /api/cliente/show/{cpf_cnpj})
 		let customerName = 'Assinante Altalink';
 		let clientLogin = '';
 
-		if (clientRes.ok) {
-			const clientData = await clientRes.json();
-			const record = Array.isArray(clientData) ? clientData[0] : clientData?.dados?.[0] ?? clientData;
-			if (record) {
-				customerName = record.nome || record.razao || customerName;
-				clientLogin = record.login || '';
-				// Se o MK-AUTH retornar senha/central e ela for informada, valida se confere
-				if (record.senha && senha && String(record.senha) !== senha) {
-					return res.status(401).json({ error: 'CPF/CNPJ ou senha inválidos.' });
-				}
-			}
-		}
+		const clientCandidates = [
+			`${baseUrl}/api/cliente/show/${cpfCnpj}`,
+			`${baseUrl}/api/cliente/cpf/${cpfCnpj}`
+		];
 
-		// 2. Buscar títulos em aberto/vencidos por CPF/CNPJ ou login
-		const titleEndpoints = [
-			`${baseUrl}/api/titulo/aberto/${cpfCnpj}`,
-			clientLogin ? `${baseUrl}/api/titulo/listar/login=${encodeURIComponent(clientLogin)}` : ''
-		].filter(Boolean);
-
-		let rawTitles: MkAuthRawTitle[] = [];
-		for (const url of titleEndpoints) {
+		for (const cUrl of clientCandidates) {
 			try {
-				const tRes = await fetch(url, { headers });
-				if (!tRes.ok) continue;
-				const tJson = await tRes.json();
-				const list = Array.isArray(tJson) ? tJson : tJson?.titulos ?? tJson?.dados ?? [];
-				if (Array.isArray(list) && list.length > 0) {
-					rawTitles = list;
+				const clientRes = await fetch(cUrl, { headers });
+				if (!clientRes.ok) continue;
+				const clientData = await clientRes.json();
+				const record = Array.isArray(clientData)
+					? clientData[0]
+					: clientData?.dados?.[0] ?? clientData?.cliente ?? clientData;
+				if (record && (record.nome || record.razao || record.login)) {
+					customerName = record.nome || record.razao || customerName;
+					clientLogin = record.login || '';
+					if (record.senha && senha && String(record.senha) !== senha) {
+						return res.status(401).json({ error: 'CPF/CNPJ ou senha inválidos.' });
+					}
 					break;
 				}
 			} catch {
-				// Continua para o próximo endpoint
+				// Tenta próximo formato
 			}
 		}
 
+		// 2. Buscar TODOS os títulos (abertos, vencidos e pagos)
+		let rawTitles: MkAuthRawTitle[] = [];
+
+		// Endpoint oficial documentado: POST /api/titulo/titulos
+		try {
+			const postRes = await fetch(`${baseUrl}/api/titulo/titulos`, {
+				method: 'POST',
+				headers,
+				body: JSON.stringify(
+					clientLogin
+						? { cpf_cnpj: [cpfCnpj], login: [clientLogin] }
+						: { cpf_cnpj: [cpfCnpj] }
+				)
+			});
+			if (postRes.ok) {
+				const tJson = await postRes.json();
+				const list = Array.isArray(tJson) ? tJson : tJson?.titulos ?? tJson?.dados ?? [];
+				if (Array.isArray(list) && list.length > 0) {
+					rawTitles = list;
+				}
+			}
+		} catch {
+			// Segue para fallbacks GET
+		}
+
+		// Fallback para versões que usam rotas GET por status ou login
+		if (rawTitles.length === 0) {
+			const getEndpoints = [
+				clientLogin ? `${baseUrl}/api/titulo/listar/login=${encodeURIComponent(clientLogin)}` : '',
+				`${baseUrl}/api/titulo/aberto/${cpfCnpj}`,
+				`${baseUrl}/api/titulo/vencido/${cpfCnpj}`,
+				`${baseUrl}/api/titulo/pago/${cpfCnpj}`
+			].filter(Boolean);
+
+			const collected: MkAuthRawTitle[] = [];
+			for (const url of getEndpoints) {
+				try {
+					const tRes = await fetch(url, { headers });
+					if (!tRes.ok) continue;
+					const tJson = await tRes.json();
+					const list = Array.isArray(tJson) ? tJson : tJson?.titulos ?? tJson?.dados ?? [];
+					if (Array.isArray(list) && list.length > 0) {
+						collected.push(...list);
+					}
+				} catch {
+					// Continua
+				}
+			}
+			rawTitles = collected;
+		}
+
+		const statusOrder = { vencido: 0, aberto: 1, pago: 2 } as const;
+
 		const invoices = rawTitles
-			.filter((t) => normalizeStatus(t.status) !== 'pago')
 			.map((t, index) => {
 				const id = String(t.id ?? t.titulo ?? t.uuid_lanc ?? index + 1);
+				const status = normalizeStatus(t.status);
 				return {
 					id,
 					dueDate: formatDate(t.datavenc ?? t.vencimento),
 					amount: formatBrl(t.valortitul ?? t.valor),
-					status: normalizeStatus(t.status),
+					status,
 					barcode: t.linhadig ?? t.linha_digitavel ?? '',
 					pixCopyPaste: t.pix ?? t.pix_qr ?? t.qrcode ?? '',
 					pdfUrl: t.link ?? t.url ?? `${baseUrl}/boleto/boleto.php?titulo=${encodeURIComponent(id)}`
 				};
-			});
+			})
+			.sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
 
 		return res.status(200).json({
 			customerName,
