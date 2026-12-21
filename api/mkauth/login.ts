@@ -7,6 +7,26 @@
  * - MKAUTH_CLIENT_SECRET  (Client Secret da API do MK-AUTH)
  */
 
+import { createHash } from 'node:crypto';
+
+function passwordMatches(input: string, record: any): boolean {
+	const candidates = [record?.senhacentral, record?.senha_central, record?.senha]
+		.map((v) => (v === undefined || v === null ? '' : String(v).trim()))
+		.filter((v) => v.length > 0 && !/^\*+$/.test(v));
+
+	if (candidates.length === 0) return true;
+
+	const md5 = createHash('md5').update(input).digest('hex');
+	const sha1 = createHash('sha1').update(input).digest('hex');
+
+	return candidates.some((stored) => {
+		const lower = stored.toLowerCase();
+		if (/^[a-f0-9]{32}$/.test(lower)) return md5 === lower;
+		if (/^[a-f0-9]{40}$/.test(lower)) return sha1 === lower;
+		return stored === input;
+	});
+}
+
 interface MkAuthRawTitle {
 	id?: string | number;
 	titulo?: string | number;
@@ -182,7 +202,7 @@ export default async function handler(req: any, res: any) {
 				if (record && (record.nome || record.razao || record.login)) {
 					customerName = record.nome || record.razao || customerName;
 					clientLogin = record.login || '';
-					if (record.senha && senha && String(record.senha) !== senha) {
+					if (senha && !passwordMatches(senha, record)) {
 						return res.status(401).json({ error: 'CPF/CNPJ ou senha inválidos.' });
 					}
 					break;
@@ -212,7 +232,7 @@ export default async function handler(req: any, res: any) {
 					if (found) {
 						customerName = found.nome || found.razao || customerName;
 						clientLogin = found.login || '';
-						if (found.senha && senha && String(found.senha) !== senha) {
+						if (senha && !passwordMatches(senha, found)) {
 							return res.status(401).json({ error: 'CPF/CNPJ ou senha inválidos.' });
 						}
 					}
